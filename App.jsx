@@ -4,6 +4,7 @@ import { pipeline, env } from '@huggingface/transformers';
 import {supabase } from './config.js';
 import createPlaceholderImage from './placeholder.js'; 
 import fetchMoviePoster from './poster.js'; 
+import getChatCompletion from './completeChat.js'; // Import the chat completion function
 
 
 export default function App() {
@@ -143,45 +144,13 @@ const chatMessages = [{
 
 const query = "What single movie (title and description separately), based on nearest match of each person in the context, would you recommend that will most near  to all mood and preference in the context? Please reply with JS object {title, description} format of the selected movie ONLY no additional text even '```json' at the begenning and '```' at the end should removed. Also please keep the initial title and description words.";
 
-async function getChatCompletion(text, query) {
-  // To be able to handle the top 3 matches, we need to add them to the chat messages
-  chatMessages.push({
-    role: 'user',
-    content: `Context: ${text} Question: ${query}`
-  });
 
-
-  const apiKey = import.meta.env.VITE_DEEPSPEED_API_KEY;
-  const url = 'https://api.deepseek.com/v1/chat/completions';
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`
-    },
-    body: JSON.stringify({
-      model: "deepseek-chat", // Model name
-      messages: chatMessages,
-      temperature: 0.25, // Controls randomness (0-1)
-      max_tokens: 1000, // Maximum length of response
-      top_p: 0.9, // Nucleus sampling parameter
-      frequency_penalty: 0.5, // Penalize frequent tokens
-      presence_penalty: 0 // Penalize new tokens
-    })
-  });
-
-  const data = await response.json();
-  console.log(data.choices[0].message.content);
-  chatMessages.push(data.choices[0].message);
-  return data.choices[0].message.content;
-}
 
 // Bring all function calls together
 async function main(allInputs) {
   try {
     const singleString = allInputs.join(' ');
-    const selectedMovie = await getChatCompletion(singleString, query)
+    const selectedMovie = await getChatCompletion(singleString, query, chatMessages)
     const movieObject = await JSON.parse(selectedMovie);
     console.log("singleString:   ", singleString);
     setTitle(movieObject.title);
@@ -266,11 +235,11 @@ const handleGoAgain = () => {
   return (
     <div className="container">
       <img
-        src="https://em-content.zobj.net/source/microsoft-teams/363/popcorn_1f37f.png"
+        src="./logo.png"
         alt="Popcorn"
         className="popcorn-img"
       />
-      <h1 className="title">PopChoice</h1>
+      <h1 className="title">MovieChoice</h1>
       
       {showLanding ? (
         <div className="landing-page">
